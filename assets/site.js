@@ -1,4 +1,5 @@
-/* Hermandad Global Servicios Migratorios: old-link forwarding, language switch, menu, "Consulta gratis" panel and ZIP search.
+/* Hermandad Global Servicios Migratorios: old-link forwarding, language switch, menu, the "Consulta gratis" and
+   "Mándenos un mensaje" panels, ZIP search, and the home page photos.
    The site opens in Spanish. The chosen language is kept only for this browser tab
    (sessionStorage), so it stays the same while the visitor moves between pages. */
 (function () {
@@ -46,6 +47,13 @@
       if (!el.hasAttribute('data-alt-es')) el.setAttribute('data-alt-es', el.getAttribute('alt') || '');
       el.setAttribute('alt', el.getAttribute('data-alt-' + lang));
     }
+    // Text message and WhatsApp buttons: the greeting already typed in the message follows the language
+    var links = document.querySelectorAll('[data-href-en]');
+    for (var k = 0; k < links.length; k++) {
+      var a = links[k];
+      if (!a.hasAttribute('data-href-es')) a.setAttribute('data-href-es', a.getAttribute('href') || '');
+      a.setAttribute('href', a.getAttribute('data-href-' + lang));
+    }
     try { sessionStorage.setItem('hg-lang', lang); } catch (e) {}
   }
 
@@ -73,22 +81,29 @@
     });
   }
 
-  // "Llámenos" panel with every office phone number
-  var callDialog = document.getElementById('call-dialog');
-  var canDialog = callDialog && typeof callDialog.showModal === 'function';
-  document.addEventListener('click', function (e) {
-    var c = e.target.closest && e.target.closest('[data-call]');
-    if (!c || !canDialog) return;
-    e.preventDefault();
-    root.classList.add('modal-open');
-    callDialog.showModal();
-  });
-  if (callDialog) {
-    callDialog.addEventListener('click', function (e) {
-      if (e.target === callDialog || e.target.closest('[data-close]')) callDialog.close();
+  // Two panels: "Consulta gratis" (every office phone number) and "Mándenos un mensaje" (text message or WhatsApp).
+  // Without dialog support, the buttons stay plain links to the offices page.
+  function setUpPanel(dialog, trigger) {
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    document.addEventListener('click', function (e) {
+      var c = e.target.closest && e.target.closest(trigger);
+      if (!c) return;
+      e.preventDefault();
+      var open = document.querySelector('dialog[open]');
+      if (open && open !== dialog) open.close();
+      root.classList.add('modal-open');
+      if (!dialog.open) dialog.showModal();
     });
-    callDialog.addEventListener('close', function () { root.classList.remove('modal-open'); });
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+    });
+    dialog.addEventListener('close', function () {
+      if (!document.querySelector('dialog[open]')) root.classList.remove('modal-open');
+    });
   }
+  var callDialog = document.getElementById('call-dialog');
+  setUpPanel(callDialog, '[data-call]');
+  setUpPanel(document.getElementById('msg-dialog'), '[data-message]');
 
   // "Consulta gratis": closest office from a ZIP code, in the panel, on the home page and on the offices page.
   // It all happens here in the page: the ZIP code is never sent, saved or added to the address bar.
@@ -131,6 +146,65 @@
   }
   var finders = document.querySelectorAll('[data-zip-finder]');
   for (var f = 0; f < finders.length; f++) setUpFinder(finders[f]);
+
+  // Home page photos: a new one every 6 seconds with a soft fade, dots to pick one, and a pause button.
+  // Nothing changes on its own when the device asks for reduced motion, while the pointer rests on the photos,
+  // or while the page is in a background tab. Each photo loads only when it is next.
+  var show = document.querySelector('[data-show]');
+  var showControls = document.querySelector('[data-show-controls]');
+  if (show && showControls) {
+    var slides = show.querySelectorAll('.slide');
+    var dots = showControls.querySelectorAll('[data-go]');
+    var pauseBtn = showControls.querySelector('[data-pause]');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cur = 0, want = 0, timer = null, paused = !!reduce, resting = false, prevTimer = null;
+    var load = function (i) {
+      var img = slides[i] && slides[i].querySelector('img[data-src]');
+      if (img) { img.src = img.getAttribute('data-src'); img.removeAttribute('data-src'); }
+    };
+    var go = function (i) {
+      i = (i + slides.length) % slides.length;
+      want = i;
+      load(i);
+      // Show a photo only once it is ready to paint, so its words never appear over the photo before it
+      var swap = function () {
+        if (want !== i || i === cur) return;
+        var old = slides[cur];
+        for (var s = 0; s < slides.length; s++) slides[s].classList.remove('is-prev');
+        old.classList.remove('is-on'); old.classList.add('is-prev'); old.setAttribute('aria-hidden', 'true');
+        slides[i].classList.add('is-on'); slides[i].removeAttribute('aria-hidden');
+        clearTimeout(prevTimer);
+        prevTimer = setTimeout(function () { old.classList.remove('is-prev'); }, 1000);
+        cur = i;
+        for (var d = 0; d < dots.length; d++) dots[d].setAttribute('aria-current', d === cur ? 'true' : 'false');
+        load((cur + 1) % slides.length);  // get the next photo ready
+      };
+      var img = slides[i].querySelector('img');
+      if (img && img.decode) img.decode().then(swap, swap); else swap();
+    };
+    var stop = function () { clearTimeout(timer); timer = null; };
+    var run = function () {
+      stop();
+      if (!paused && !resting && !document.hidden) timer = setTimeout(function () { go(cur + 1); run(); }, 6000);
+    };
+    if (slides.length > 1) {
+      showControls.hidden = false;
+      for (var d = 0; d < dots.length; d++) {
+        dots[d].addEventListener('click', function () { go(parseInt(this.getAttribute('data-go'), 10)); run(); });
+      }
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      pauseBtn.addEventListener('click', function () {
+        paused = !paused;
+        pauseBtn.setAttribute('aria-pressed', String(paused));
+        run();
+      });
+      show.addEventListener('mouseenter', function () { resting = true; stop(); });
+      show.addEventListener('mouseleave', function () { resting = false; run(); });
+      document.addEventListener('visibilitychange', run);
+      load(1);
+      run();
+    }
+  }
 
   // "Ver más historias"
   var moreBtn = document.getElementById('stories-more-btn');
