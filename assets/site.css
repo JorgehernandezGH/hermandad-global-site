@@ -290,6 +290,11 @@ a:hover .more .ico, .more:hover .ico { transform: translateX(3px); }
 .mosaic figure { border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-sm); }
 .mosaic figure:first-child { grid-row: span 2; }
 .mosaic img { width: 100%; height: 100%; object-fit: cover; }
+/* Two class photos under the text, shown whole (never cropped, so no face is cut), side by side at the same height */
+.class-strip { display: grid; grid-template-columns: 1.396fr 1.333fr; gap: .9rem; margin-top: 2.25rem; }
+.class-strip figure { margin: 0; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-sm); }
+.class-strip img { display: block; width: 100%; height: auto; }
+@media (max-width: 640px) { .class-strip { grid-template-columns: minmax(0, 1fr); } }
 .tagline { font-family: var(--font-display); font-size: 1.4rem; color: var(--navy-800); font-style: italic; margin: 0 0 1rem; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: 1.75rem 0 .75rem; }
 .stat { background: #fff; border-radius: 16px; padding: 1rem .75rem; box-shadow: var(--shadow-sm); text-align: center; }
@@ -636,6 +641,17 @@ a:hover .more .ico, .more:hover .ico { transform: translateX(3px); }
 .show-dots button:hover::before { background: var(--gold-400); }
 .show-dots button[aria-current="true"]::before { background: var(--gold-500); transform: scale(1.35); box-shadow: none; }
 @media (max-width: 560px) { .show-controls { padding-left: 1.5rem; } }
+/* Phones: 13 dots do not fit in one line, so arrows and a "3 / 13" count take their place */
+.show-steps { display: none; align-items: center; gap: .3rem; }
+.show-step { width: 2.5rem; height: 2.5rem; flex: none; padding: 0; border-radius: 50%; border: 1px solid var(--navy-100); background: #fff; color: var(--navy-800); display: grid; place-items: center; cursor: pointer; }
+.show-step:hover { background: var(--navy-50); }
+.show-step .ico { width: 1.15rem; height: 1.15rem; }
+.show-count { min-width: 3.75rem; text-align: center; font-size: .92rem; font-weight: 600; color: var(--navy-800); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .show-dots { display: none; }
+  .show-steps { display: flex; }
+  .show-pause { width: 2.5rem; height: 2.5rem; }
+}
 .svc-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .svc-grid-4 > li { grid-column: auto; }
 .svc-all .btn { margin-top: auto; align-self: stretch; text-align: center; }

@@ -147,7 +147,7 @@
   var finders = document.querySelectorAll('[data-zip-finder]');
   for (var f = 0; f < finders.length; f++) setUpFinder(finders[f]);
 
-  // Home page photos: a new one every 6 seconds with a soft fade, dots to pick one, and a pause button.
+  // Home page photos: a new one every 6 seconds with a soft fade, dots to pick one (arrows on phones), and a pause button.
   // Nothing changes on its own when the device asks for reduced motion, while the pointer rests on the photos,
   // or while the page is in a background tab. Each photo loads only when it is next.
   var show = document.querySelector('[data-show]');
@@ -155,6 +155,8 @@
   if (show && showControls) {
     var slides = show.querySelectorAll('.slide');
     var dots = showControls.querySelectorAll('[data-go]');
+    var steps = showControls.querySelectorAll('[data-step]');  // phones: arrows and "3 / 13" instead of dots
+    var count = showControls.querySelector('[data-count]');
     var pauseBtn = showControls.querySelector('[data-pause]');
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var cur = 0, want = 0, timer = null, paused = !!reduce, resting = false, prevTimer = null;
@@ -177,6 +179,7 @@
         prevTimer = setTimeout(function () { old.classList.remove('is-prev'); }, 1000);
         cur = i;
         for (var d = 0; d < dots.length; d++) dots[d].setAttribute('aria-current', d === cur ? 'true' : 'false');
+        if (count) count.textContent = String(cur + 1);
         load((cur + 1) % slides.length);  // get the next photo ready
       };
       var img = slides[i].querySelector('img');
@@ -191,6 +194,10 @@
       showControls.hidden = false;
       for (var d = 0; d < dots.length; d++) {
         dots[d].addEventListener('click', function () { go(parseInt(this.getAttribute('data-go'), 10)); run(); });
+      }
+      for (var st = 0; st < steps.length; st++) {
+        // step from the photo already asked for, so two quick taps move two photos
+        steps[st].addEventListener('click', function () { go(want + parseInt(this.getAttribute('data-step'), 10)); run(); });
       }
       pauseBtn.setAttribute('aria-pressed', String(paused));
       pauseBtn.addEventListener('click', function () {
