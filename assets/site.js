@@ -1,5 +1,5 @@
 /* Hermandad Global Servicios Migratorios: old-link forwarding, language switch, menu, the "Consulta gratis" and
-   "Mándenos un mensaje" panels, ZIP search, and the home page photos.
+   "Mándenos un mensaje" panels, ZIP search, the home page photos and the row of Google reviews.
    The site opens in Spanish. The chosen language is kept only for this browser tab
    (sessionStorage), so it stays the same while the visitor moves between pages. */
 (function () {
@@ -221,5 +221,25 @@
       for (var i = 0; i < hidden.length; i++) hidden[i].hidden = false;
       moreBtn.parentNode.removeChild(moreBtn);
     });
+  }
+
+  // Google reviews: the arrows move the row of reviews by about one screen. Phones swipe instead.
+  var rvList = document.getElementById('rv-list');
+  if (rvList) {
+    var rvPrev = document.querySelector('.rv-nav.prev');
+    var rvNext = document.querySelector('.rv-nav.next');
+    var rvCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var rvStep = function (dir) { rvList.scrollBy({ left: dir * rvList.clientWidth * 0.9, behavior: rvCalm ? 'auto' : 'smooth' }); };
+    var rvUpdate = function () {
+      var max = rvList.scrollWidth - rvList.clientWidth - 2;
+      rvPrev.hidden = rvNext.hidden = max <= 0;
+      rvPrev.disabled = rvList.scrollLeft <= 2;
+      rvNext.disabled = rvList.scrollLeft >= max;
+    };
+    rvPrev.addEventListener('click', function () { rvStep(-1); });
+    rvNext.addEventListener('click', function () { rvStep(1); });
+    rvList.addEventListener('scroll', rvUpdate, { passive: true });
+    window.addEventListener('resize', rvUpdate);
+    rvUpdate();
   }
 })();
