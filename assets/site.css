@@ -201,9 +201,10 @@ a.hero-badge:hover { transform: translateY(calc(-100% - 2px)); box-shadow: var(-
 .svc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.25rem; }
 .svc-grid > li { grid-column: span 2; display: flex; }
 .svc-grid > li.big { grid-column: span 3; }
+.svc-grid > li.half { grid-column: span 3; }
 @media (max-width: 980px) {
   .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .svc-grid > li, .svc-grid > li.big { grid-column: span 1; }
+  .svc-grid > li, .svc-grid > li.big, .svc-grid > li.half { grid-column: span 1; }
   .svc-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) { .svc-grid { grid-template-columns: minmax(0, 1fr); } }
