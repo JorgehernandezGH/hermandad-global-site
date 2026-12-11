@@ -5,6 +5,7 @@
 (function () {
   var site = document.getElementById('site');
   var root = document.documentElement;
+  var rot = null;  // the header name that takes turns with countries (set up further down)
 
   // Sections that used to live on the home page now have pages of their own. Old links such as
   // hermandadglobal.org/#privacy (for example one given to USCIS) are sent on to the new page.
@@ -54,6 +55,7 @@
       if (!a.hasAttribute('data-href-es')) a.setAttribute('data-href-es', a.getAttribute('href') || '');
       a.setAttribute('href', a.getAttribute('data-href-' + lang));
     }
+    if (rot) rot.refresh();
     try { sessionStorage.setItem('hg-lang', lang); } catch (e) {}
   }
 
@@ -212,6 +214,116 @@
       run();
     }
   }
+
+  // The name in the header: "Hermandad Global" takes turns with other Latin American countries (Hermandad México,
+  // Hermandad Honduras, ...), each painted in the colors of its flag, and the official name, Global, comes back after
+  // every three. It plays one round of about a minute and then rests on "Global", so nothing keeps moving while someone
+  // reads. Moving the pointer over the logo plays it again. It never plays when the device asks for reduced motion, on
+  // very narrow phones or in a background tab. A country that would not fit on one line beside "Hermandad" is shown a
+  // little smaller, or skipped, so the header never grows taller. The page text always says "Global", and screen
+  // readers always hear "Hermandad Global" (aria-label on the link).
+  (function () {
+    var word = document.querySelector('.brand-word[data-rot-es]');
+    if (!word || !word.animate || !window.matchMedia) return;
+    var inner = word.querySelector('.bw-in');
+    var box = word.parentNode;  // the name line, "Hermandad" + the word
+    var stripes = function (spec) {  // "006847,FFFFFF,CE1126:2" -> the flag's colors, left to right, with hard edges
+      var cols = spec.split(','), ws = [], sum = 0, at = 0, parts = [], i, p;
+      for (i = 0; i < cols.length; i++) {
+        p = cols[i].split(':');
+        cols[i] = '#' + p[0]; ws[i] = p[1] ? parseFloat(p[1]) : 1; sum += ws[i];
+      }
+      for (i = 0; i < cols.length; i++) {
+        parts.push(cols[i] + ' ' + at.toFixed(2) + '%');
+        at += ws[i] / sum * 100;
+        parts.push(cols[i] + ' ' + at.toFixed(2) + '%');
+      }
+      return 'linear-gradient(90deg, ' + parts.join(', ') + ')';
+    };
+    var names = { es: word.getAttribute('data-rot-es').split('|'), en: word.getAttribute('data-rot-en').split('|') };
+    var flags = word.getAttribute('data-rot-flag').split('|').map(stripes);
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var wide = window.matchMedia('(min-width: 360px)');
+    var seq = [], pos = 0, shown = -1, timer = null;
+    for (var i = 0; i < names.es.length; i++) {
+      seq.push(i);
+      if ((i + 1) % 3 === 0 || i === names.es.length - 1) seq.push(-1);  // -1 is the official name
+    }
+    var text = function (idx) { return idx < 0 ? 'Global' : names[site.getAttribute('data-lang') === 'en' ? 'en' : 'es'][idx]; };
+    var look = function (el, idx) {  // Global stays navy; a country is painted in the colors of its flag
+      if (idx < 0) { el.classList.remove('is-flag'); el.style.removeProperty('--flag'); }
+      else { el.classList.add('is-flag'); el.style.setProperty('--flag', flags[idx]); }
+    };
+    var wrapped = function () {  // did the word fall to a second line?
+      return word.offsetTop - box.offsetTop > (parseFloat(getComputedStyle(box).lineHeight) || 20) * 0.6;
+    };
+    var fits = function () {  // on the same line as "Hermandad": at full size, or a little smaller (down to 80%)
+      for (var s = 1; s >= 0.79; s -= 0.05) {
+        inner.style.fontSize = s < 0.999 ? s.toFixed(2) + 'em' : '';
+        if (!wrapped()) return true;
+      }
+      inner.style.fontSize = '';
+      return false;
+    };
+    var clean = function () {
+      var olds = word.querySelectorAll('.bw-out');
+      for (var o = 0; o < olds.length; o++) olds[o].parentNode.removeChild(olds[o]);
+    };
+    var paint = function (idx) {  // show a word at once, with no movement
+      clean();
+      inner.textContent = text(idx);
+      inner.style.fontSize = '';
+      if (idx >= 0 && !fits()) { idx = -1; inner.textContent = text(idx); }
+      shown = idx;
+      look(inner, idx);
+    };
+    var swap = function (idx) {  // the old word rises and fades while the new one comes up from below
+      if (idx === shown) return false;
+      clean();  // never leave an old word behind
+      var prev = inner.textContent, prevSize = inner.style.fontSize;
+      inner.textContent = text(idx);
+      inner.style.fontSize = '';
+      if (idx >= 0 && !fits()) { inner.textContent = prev; inner.style.fontSize = prevSize; return false; }
+      var out = document.createElement('span');
+      out.className = 'bw-out'; out.setAttribute('aria-hidden', 'true');
+      out.textContent = prev; out.style.fontSize = prevSize;
+      look(out, shown);  // the old word keeps its own colors while it leaves
+      word.appendChild(out);
+      shown = idx;
+      look(inner, idx);
+      out.animate([{ opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(-.5em)', filter: 'blur(2px)' }],
+        { duration: 300, easing: 'cubic-bezier(.3, 0, .7, 1)', fill: 'forwards' }).onfinish = function () { if (out.parentNode) out.parentNode.removeChild(out); };
+      inner.animate([{ opacity: 0, transform: 'translateY(.5em)', filter: 'blur(2px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' }],
+        { duration: 520, delay: 140, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+      return true;
+    };
+    var hold = function (idx) { return idx < 0 ? 3200 : 1700; };  // how long a word stays: the official name a little longer
+    var allowed = function () { return !calm.matches && wide.matches && !document.hidden; };
+    var stop = function () { if (timer) { clearTimeout(timer); timer = null; } };
+    var step = function () {
+      timer = null;
+      while (pos < seq.length) {  // a country that does not fit is skipped; when the round is over, rest on "Global"
+        var idx = seq[pos++];
+        if (swap(idx)) { timer = setTimeout(step, hold(idx)); return; }
+      }
+    };
+    var go = function (wait) {
+      stop();
+      if (allowed() && pos < seq.length) timer = setTimeout(step, wait);
+    };
+    var recheck = function () {
+      if (calm.matches || !wide.matches) { stop(); paint(-1); } else go(1200);
+    };
+    var watch = function (mq) { if (mq.addEventListener) mq.addEventListener('change', recheck); else if (mq.addListener) mq.addListener(recheck); };
+    watch(calm); watch(wide);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else go(1200); });
+    var logo = box.parentNode;  // the link around the emblem and the name
+    logo.addEventListener('mouseenter', function () {
+      if (timer === null && pos >= seq.length && allowed()) { pos = 0; go(500); }
+    });
+    rot = { refresh: function () { paint(shown); } };
+    go(2800);  // the page opens on "Global" and the first country comes after a moment
+  })();
 
   // "Ver más historias"
   var moreBtn = document.getElementById('stories-more-btn');
